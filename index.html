@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#081a22">
+<style>body{margin:0}[hidden]{display:none!important}*{box-sizing:border-box}:root{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#turn{display:none}
+@media (orientation:portrait) and (max-width:600px){#turn{display:grid;position:fixed;inset:0;z-index:20;place-items:center;text-align:center;padding:32px;background:#081a22;color:#dcebee;font:600 20px system-ui}}</style>
+</head><body>
+<div id="turn">Hãy xoay ngang điện thoại để chơi ⟳</div>
+<title>Hải Chiến Mù</title>
+<meta name="claude:search" content="Game BattleShip tiếng Việt chơi với Bot, mỗi loạt bắn 3 phát và chỉ biết số phát trúng. Người chơi xếp 4 tàu trên bàn 8×8, suy luận vị trí tàu địch, có ba mức Bot Dễ, Vừa, Khó. Còn gọi là hải chiến, bắn tàu.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" media="all" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Be+Vietnam+Pro:wght@400;600&display=swap">
+<style>
+/* hải đồ: một cột, thanh HP trên, bàn địch lớn, bàn mình nhỏ */
+:root{--bg:#e9f0f1;--fg:#102a36;--mute:#567079;--sea:#cfe0e4;--line:#9bb8c0;--card:#f7fafa;--ship:#4a6470;--hit:#c23b22;--mark:#a86f00;--acc:#0f6e83;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#081a22;--fg:#dcebee;--mute:#86a3ac;--sea:#0f2c38;--line:#2a5261;--card:#0d232d;--ship:#8aa4ae;--hit:#ff6a4d;--mark:#f0b53d;--acc:#3db4cc;--on:#04161d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#081a22;--fg:#dcebee;--mute:#86a3ac;--sea:#0f2c38;--line:#2a5261;--card:#0d232d;--ship:#8aa4ae;--hit:#ff6a4d;--mark:#f0b53d;--acc:#3db4cc;--on:#04161d;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 'Be Vietnam Pro',system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+h1,h2{font-family:Oswald,sans-serif;margin:0;text-transform:uppercase;letter-spacing:.04em}h1{font-size:28px}h2{font-size:16px}
+p{margin:0}.mute{color:var(--mute);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 14px 'Be Vietnam Pro',system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:9px 12px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed="true"]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--on);flex:1;font-size:16px}
+button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid var(--mark);outline-offset:1px}
+.grid{display:grid;grid-template-columns:18px repeat(8,minmax(0,1fr));gap:2px}
+.grid span{font:500 11px Oswald,sans-serif;color:var(--mute);display:grid;place-items:center}
+.grid button{aspect-ratio:1;padding:0;background:var(--sea);border-radius:2px;position:relative;font:700 15px Oswald,sans-serif}
+.grid button:disabled{opacity:1}
+.c.ship{background:var(--ship);color:var(--bg)}
+.c.sel{box-shadow:inset 0 0 0 3px var(--acc)}
+.c.aim{background:var(--acc);color:var(--on)}
+.c.zero{color:var(--mute)}
+.c.part{color:var(--mark);border-color:var(--mark)}
+.c.full,.c.hit{background:var(--hit);border-color:var(--hit);color:var(--on)}
+.c.sunk{background:var(--hit);color:var(--on);border:2px solid var(--fg)}
+.c.flash{outline:3px solid var(--mark)}
+.c i{position:absolute;right:2px;top:1px;font:600 12px sans-serif;font-style:normal;color:var(--mark)}
+#own{max-width:300px;width:100%;margin:auto}
+.hp{display:grid;grid-template-columns:40px 1fr 44px;gap:8px;align-items:center;font:500 14px Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:repeat(14,1fr);gap:2px;height:12px}.bar b{background:var(--line);opacity:.35}.bar b.on{background:var(--hit);opacity:1}
+#msg{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 12px;min-height:44px}
+#log button{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:4px;font-weight:400;font-variant-numeric:tabular-nums}
+#side,#fleet,#play{display:flex;flex-direction:column;gap:8px;min-width:0}
+header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}header p{width:100%}header button{margin-left:auto;padding:5px 10px}
+@media (orientation:landscape) and (min-width:640px){
+ main{max-width:1000px;display:grid;grid-template-columns:minmax(0,auto) minmax(190px,1fr) minmax(0,auto);align-items:start;gap:12px;padding-block:8px}
+ header{grid-column:2;grid-row:1}header h1{font-size:20px}header p{display:none}
+ #play{grid-column:1;grid-row:1/span 3}#side{grid-column:2;grid-row:2}#fleet{grid-column:3;grid-row:1/span 3}
+ #foe,#play>#own{width:min(calc(100dvh - 56px),42vw);max-width:none}
+ #fleet #own{width:min(calc(100dvh - 130px),24vw);max-width:none}
+ #fleet{width:min(calc(100dvh - 90px),25vw);max-height:calc(100dvh - 16px);overflow-y:auto}
+ main.setup header,main.setup #side{grid-column:2/4}main.setup #fleet{display:none}main.setup #msg{min-height:0}main.setup button{padding:7px 10px}
+ #tools button,#go{padding:7px 10px}#side{gap:6px}
+ .grid{gap:1px}#hist p{display:none}#log button{flex-wrap:wrap;padding:5px 8px;font-size:12px}
+}
+#hp.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.side{font:700 14px Oswald,sans-serif}
+.ship1{display:grid;grid-template-columns:38px 1fr;gap:6px;align-items:center;font-size:11px;color:var(--mute)}.ship1 .bar{height:8px}
+</style>
+<main>
+<header><h1>Hải Chiến Mù</h1><button id="snd" aria-pressed="true">Âm thanh: bật</button><p class="mute">Bắn 3 phát mỗi loạt. Bạn chỉ biết số phát trúng, tàu lộ ra khi chìm hẳn.</p></header>
+<div id="side">
+ <div id="hp" hidden></div>
+ <p id="msg" aria-live="polite"></p>
+ <section id="setup">
+  <div class="row" id="levels"></div>
+  <div class="row" id="ships" style="margin-top:8px"></div>
+ </section>
+ <div class="row" id="tools" hidden><button id="mFire" aria-pressed="true">Chọn ô bắn</button><button id="mMark" aria-pressed="false">Đánh dấu</button><button id="auto" aria-pressed="true">Tự gạch ô trượt: bật</button></div>
+ <div class="row"><button id="rot">Xoay tàu</button><button id="rand">Xếp ngẫu nhiên</button><button id="go" class="go">Vào trận</button></div>
+</div>
+<div id="play"><h2 id="t1">Xếp hạm đội</h2><div id="foe" class="grid" hidden></div></div>
+<div id="fleet">
+ <h2 id="t2" hidden>Hạm đội của bạn</h2>
+ <div id="own" class="grid"></div>
+ <section id="hist" hidden><h2>Nhật ký bắn</h2><p class="mute">Số trên ô là số loạt. Chạm một loạt để xem lại 3 ô đã bắn.</p><div id="log"></div></section>
+</div>
+</main>
+<script>
+/*BOT*/
+const L=[5,4,3,2];
+const P=L.map(n=>{const a=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++)for(let d=0;d<2;d++){if((d?r:c)+n>8)continue;const cells=[];let lo=0,hi=0;for(let i=0;i<n;i++){const x=(r+(d?i:0))*8+c+(d?0:i);cells.push(x);if(x<32)lo|=1<<x;else hi|=1<<(x-32)}a.push({cells,lo,hi})}return a});
+const LV=[{name:'Dễ',samples:30,eps:.85,mem:3,per:1},{name:'Vừa',samples:30,eps:.5,mem:4,per:1},{name:'Khó',samples:100,eps:.18,mem:8}];
+const pc=v=>{v-=(v>>>1)&0x55555555;v=(v&0x33333333)+((v>>>2)&0x33333333);return Math.imul((v+(v>>>4))&0x0f0f0f0f,0x01010101)>>>24};
+const R=n=>Math.random()*n|0;
+const hits=(p,a)=>p.cells.every(x=>a.has(x));
+function randomFleet(){const f=[],used=new Set();for(let s=0;s<4;s++){let p;do p=P[s][R(P[s].length)];while(p.cells.some(x=>used.has(x)));f.push(p);p.cells.forEach(x=>used.add(x))}return f}
+// sunk[s] là vị trí đã lộ, hoặc null; H = [{lo,hi,n,cells}]
+function botSalvo(lv,H,sunk,fired){
+  const cur=randomFleet(),h=H.slice(Math.max(0,H.length-lv.mem));
+  for(let s=0;s<4;s++)if(sunk[s])cur[s]=sunk[s];
+  let fl=0,fh=0;fired.forEach(x=>{if(x<32)fl|=1<<x;else fh|=1<<(x-32)});
+  const cost=(p,ol,oh,S_)=>{const al=ol|p.lo,ah=oh|p.hi;let c=0;if(lv.per){for(const q of h)c+=Math.abs(pc(p.lo&q.lo)+pc(p.hi&q.hi)-q.per[S_])}else for(const q of h)c+=Math.abs(pc(al&q.lo)+pc(ah&q.hi)-q.n);return c};
+  const step=beta=>{const s=R(4);if(sunk[s])return;let ol=0,oh=0;for(let t=0;t<4;t++)if(t!==s){ol|=cur[t].lo;oh|=cur[t].hi}
+    const p=P[s][R(P[s].length)];if((p.lo&ol)||(p.hi&oh)||!((p.lo&~fl)||(p.hi&~fh)))return;
+    const d=cost(p,ol,oh,s)-cost(cur[s],ol,oh,s);if(d<=0||Math.random()<Math.exp(-beta*d))cur[s]=p};
+  const cnt=new Array(64).fill(0);let got=0;
+  for(let i=0;i<1500;i++)step(.3+3*i/1500);
+  for(let it=0;it<lv.samples*40&&got<lv.samples;it++){
+    step(2);if(it%8)continue;
+    let al=0,ah=0,ok=true;for(let s=0;s<4;s++){const p=cur[s];if((p.lo&al)||(p.hi&ah)||(!sunk[s]&&!((p.lo&~fl)||(p.hi&~fh))))ok=false;al|=p.lo;ah|=p.hi}
+    if(!ok||h.some(q=>lv.per?cur.some((p,s)=>pc(p.lo&q.lo)+pc(p.hi&q.hi)!==q.per[s]):pc(al&q.lo)+pc(ah&q.hi)!==q.n))continue;
+    got++;for(const p of cur)for(const x of p.cells)cnt[x]++}
+  const out=[],used=new Set(fired);
+  while(out.length<3&&used.size<64){const rnd=Math.random()<lv.eps;let best=-1,bv=-1;
+    for(let c=0;c<64;c++){if(used.has(c))continue;const v=Math.random()*.001+(rnd?Math.random():got?cnt[c]/got:0);if(v>bv){bv=v;best=c}}
+    used.add(best);out.push(best)}
+  return out}
+function salvoRec(cells,fleet){const occ=new Set(fleet.flatMap(p=>p.cells));let lo=0,hi=0;for(const x of cells){if(x<32)lo|=1<<x;else hi|=1<<(x-32)}return{cells,lo,hi,n:cells.filter(x=>occ.has(x)).length,per:fleet.map(p=>cells.filter(x=>p.cells.includes(x)).length)}}
+/*ENDBOT*/
+const $=id=>document.getElementById(id),COL='ABCDEFGH',nm=x=>COL[x%8]+(1+(x>>3));
+let autoX=true,S,level=0,sound=true,AC,noise,sea;
+function audio(){
+  if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();
+    noise=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const src=AC.createBufferSource(),f=AC.createBiquadFilter(),lfo=AC.createOscillator(),depth=AC.createGain();sea=AC.createGain();
+    src.buffer=noise;src.loop=true;f.type='lowpass';f.frequency.value=420;sea.gain.value=.05;lfo.frequency.value=.12;depth.gain.value=.035;
+    lfo.connect(depth).connect(sea.gain);src.connect(f).connect(sea).connect(AC.destination);src.start();lfo.start()}
+  if(sound&&AC.state!=='running')AC.resume();return AC}
+function env(node,t,vol,dur){const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);node.connect(g).connect(AC.destination)}
+function tone(at,f0,f1,dur,vol,type='sine'){const t=AC.currentTime+at,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);env(o,t,vol,dur);o.start(t);o.stop(t+dur)}
+function hiss(at,freq,dur,vol,type='lowpass'){const t=AC.currentTime+at,n=AC.createBufferSource(),f=AC.createBiquadFilter();n.buffer=noise;f.type=type;f.frequency.value=freq;n.connect(f);env(f,t,vol,dur);n.start(t,Math.random());n.stop(t+dur)}
+function play(kind,at=0){if(!sound||!audio())return;
+  if(kind==='tap')tone(at,880,660,.07,.12,'triangle');
+  if(kind==='fire')for(let i=0;i<3;i++){tone(at+i*.16,140,40,.25,.45);hiss(at+i*.16,900,.2,.3)}
+  if(kind==='splash')hiss(at,1800,.6,.22,'bandpass');
+  if(kind==='boom'){hiss(at,500,.8,.6);tone(at,90,30,.7,.6)}
+  if(kind==='sink'){tone(at,220,110,.9,.16,'sawtooth');tone(at+.1,165,82,1,.14,'sawtooth');hiss(at+.5,300,1,.3)}
+  if(kind==='hurt')tone(at,300,200,.3,.14,'square');
+  if(kind==='win')[523,659,784,1047].forEach((f,i)=>tone(at+i*.16,f,f,.35,.2,'triangle'));
+  if(kind==='lose')[392,330,262,196].forEach((f,i)=>tone(at+i*.22,f,f,.4,.2,'triangle'));
+  if(kind==='draw')[440,440].forEach((f,i)=>tone(at+i*.25,f,f,.3,.2,'triangle'))}
+function reset(){S={phase:'setup',me:randomFleet(),sel:0,vert:0,mode:'fire',aim:new Set(),marks:{},mine:[],bot:[],flash:null,end:null};say('Chạm một tàu rồi chạm ô để dời. Chọn mức Bot và vào trận.');draw()}
+const say=t=>$('msg').textContent=t;
+function build(el,fn){el.innerHTML='<span></span>'+[...COL].map(c=>`<span>${c}</span>`).join('');for(let x=0;x<64;x++){if(x%8===0){const s=document.createElement('span');s.textContent=1+x/8;el.appendChild(s)}const b=document.createElement('button');b.onclick=()=>fn(x);el.appendChild(b)}}
+const which=q=>q.per.map((k,s)=>k?`tàu ${L[s]}: ${k}`:'').filter(Boolean).join(', ');
+const firedOf=H=>new Set(H.flatMap(q=>q.cells));
+const sunkOf=(fleet,H)=>{const f=firedOf(H);return fleet.map(p=>hits(p,f)?p:null)};
+const hpOf=(fleet,H)=>14-H.reduce((a,q)=>a+q.n,0);
+function paint(el,fn){el.querySelectorAll('button').forEach((b,x)=>{const [cls,txt,mark,off]=fn(x);b.className='c '+cls;b.textContent=txt;if(mark){const i=document.createElement('i');i.textContent=mark;b.appendChild(i)}b.disabled=!!off;b.setAttribute('aria-label',nm(x)+' '+txt+(mark||''))})}
+function draw(){
+  const setup=S.phase==='setup';document.querySelector('main').classList.toggle('setup',setup);
+  if(setup&&$('own').parentNode!==$('play'))$('play').appendChild($('own'));
+  if(!setup&&$('own').parentNode!==$('fleet'))$('fleet').insertBefore($('own'),$('hist'));
+  $('setup').hidden=!setup;$('rot').hidden=$('rand').hidden=!setup;
+  $('foe').hidden=$('t2').hidden=$('hist').hidden=$('hp').hidden=setup;$('tools').hidden=S.phase!=='play';
+  $('t1').textContent=setup?'Xếp hạm đội':'Vùng biển địch';
+  $('go').textContent=setup?'Vào trận':S.phase==='over'?'Chơi ván mới':S.mode==='busy'?'Bot đang ngắm…':`Bắn (${S.aim.size}/${Math.min(3,64-firedOf(S.mine).size)})`;
+  $('go').disabled=S.phase==='play'&&(S.mode==='busy'||S.aim.size<Math.min(3,64-firedOf(S.mine).size));
+  $('levels').innerHTML='';LV.forEach((l,i)=>{const b=document.createElement('button');b.textContent='Bot '+l.name+(l.per?'':' (HP chung)');b.setAttribute('aria-pressed',i===level);b.onclick=()=>{level=i;draw()};$('levels').appendChild(b)});
+  $('ships').innerHTML='';L.forEach((n,i)=>{const b=document.createElement('button');b.textContent='Tàu '+n+' ô';b.setAttribute('aria-pressed',i===S.sel);b.onclick=()=>{S.sel=i;draw()};$('ships').appendChild(b)});
+  $('mFire').setAttribute('aria-pressed',S.mode!=='mark');$('mMark').setAttribute('aria-pressed',S.mode==='mark');
+  const bf=firedOf(S.bot),mySunk=sunkOf(S.me,S.bot);
+  paint($('own'),x=>{const s=S.me.findIndex(p=>p.cells.includes(x));if(setup)return[s<0?'':'ship'+(s===S.sel?' sel':''),s<0?'':L[s]];
+    if(bf.has(x))return s<0?['zero','•','',1]:[mySunk[s]?'sunk':'hit','✕','',1];return[s<0?'':'ship','','',1]});
+  if(setup)return;
+  const foeSunk=sunkOf(S.foe,S.mine),mf=firedOf(S.mine);
+  const per=LV[level].per,bar=(v,n)=>`<div class="bar" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n},(_,i)=>`<b class="${i<v?'on':''}"></b>`).join('')}</div>`;
+  const sides=[['Địch',S.foe,S.mine],['Bạn',S.me,S.bot]];
+  $('hp').className=per?'two':'';
+  $('hp').innerHTML=sides.map(([n,f,H])=>{if(!per){const v=hpOf(f,H);return`<div class="hp"><span>${n}</span>${bar(v,14)}<span>${v}/14</span></div>`}
+    return`<div><div class="side">${n} ${hpOf(f,H)}/14</div>${L.map((len,s)=>{const v=len-H.reduce((t,q)=>t+q.per[s],0);return`<div class="ship1"><span>Tàu ${len}</span><div style="width:${len*20}%">${bar(v,len)}</div></div>`}).join('')}</div>`}).join('');
+  paint($('foe'),x=>{const fl=S.flash!==null&&S.mine[S.flash].cells.includes(x)?' flash':'',mk=S.marks[x]===1?'★':'';
+    const s=foeSunk.findIndex(p=>p&&p.cells.includes(x));if(s>=0)return['sunk'+fl,L[s],'',S.mode!=='mark'];
+    const t=S.mine.findIndex(q=>q.cells.includes(x));
+    if(t>=0){const q=S.mine[t];const shown=q.cells.filter(c=>foeSunk.some(p=>p&&p.cells.includes(c))).length,miss=q.n===0||(autoX&&q.n===shown);
+      return[(miss?'zero':q.n===q.cells.length?'full':'part')+fl,miss?'✕':t+1,miss?'':mk,S.phase==='over']}
+    if(S.phase==='over'&&S.foe.some(p=>p.cells.includes(x)))return['ship','',''];
+    if(S.aim.has(x))return['aim','◎',mk];
+    return[S.marks[x]===2?'zero':'',S.marks[x]===2?'–':'',mk,S.phase==='over']});
+  $('log').innerHTML='';for(let i=S.mine.length-1;i>=0;i--){const q=S.mine[i],b=document.createElement('button');b.setAttribute('aria-pressed',S.flash===i);
+    b.innerHTML=`<span>Loạt ${i+1}: ${q.cells.map(nm).join(' ')}</span><span>trúng ${q.n}${per&&q.n?' ('+which(q)+')':''} · Bot ${S.bot[i].n}</span>`;b.onclick=()=>{S.flash=S.flash===i?null:i;draw()};$('log').appendChild(b)}
+}
+function tapFoe(x){
+  if(S.phase!=='play'||S.mode==='busy')return;
+  play('tap');
+  if(S.mode==='mark'){S.marks[x]=((S.marks[x]||0)+1)%3;say(['Đã bỏ dấu ô ','Nghi có tàu (★) ở ','Đánh dấu trống (–) ở '][S.marks[x]]+nm(x)+'.')}
+  else{if(firedOf(S.mine).has(x))return;if(S.aim.has(x))S.aim.delete(x);else if(S.aim.size<3)S.aim.add(x)}
+  draw()}
+function tapOwn(x){
+  if(S.phase!=='setup')return;
+  const s=S.me.findIndex(p=>p.cells.includes(x));
+  if(s>=0&&s!==S.sel){S.sel=s;return draw()}
+  place(S.sel,x,S.vert)}
+function place(s,x,d){
+  const n=L[s],r=Math.min(x>>3,d?8-n:7),c=Math.min(x%8,d?7:8-n),first=r*8+c;
+  const p=P[s].find(p=>p.cells[0]===first&&(p.cells[1]-first===8)===!!d);
+  if(S.me.some((q,i)=>i!==s&&q.cells.some(y=>p.cells.includes(y))))return say('Chỗ đó đè lên tàu khác. Chọn ô khác.');
+  play('tap');S.me[s]=p;S.vert=d;say('Đã đặt tàu '+n+' ô.');draw()}
+function fire(){
+  play('fire');const prev=S.mode;S.mode='busy';draw();
+  setTimeout(()=>{
+    const b=botSalvo(LV[level],S.bot,sunkOf(S.me,S.bot),firedOf(S.bot));
+    const before=[sunkOf(S.foe,S.mine),sunkOf(S.me,S.bot)];
+    const q=salvoRec([...S.aim],S.foe),r=salvoRec(b,S.me);S.mine.push(q);S.bot.push(r);S.aim.clear();S.flash=null;
+    const news=(i,f,H)=>sunkOf(f,H).map((p,s)=>p&&!before[i][s]?L[s]:0).filter(Boolean);
+    const a=news(0,S.foe,S.mine),m=news(1,S.me,S.bot);
+    const w=x=>LV[level].per&&x.n?' ('+which(x)+')':'';let t=`Loạt ${S.mine.length}: bạn trúng ${q.n}${w(q)}, Bot trúng ${r.n}${w(r)}.`;
+    if(a.length)t+=` Bạn đánh chìm tàu ${a.join(' và ')} ô!`;if(m.length)t+=` Bạn mất tàu ${m.join(' và ')} ô.`;
+    const e=hpOf(S.foe,S.mine),me=hpOf(S.me,S.bot);S.mode=prev;
+    if(!e||!me){S.phase='over';t+=!e&&!me?' Cả hai cùng hết HP: HOÀ.':!e?' BẠN THẮNG!':' BOT THẮNG. Tàu địch đã hiện trên bản đồ.'}
+    play(q.n?'boom':'splash',.65);if(r.n)play('hurt',1.2);if(a.length||m.length)play('sink',1.5);
+    if(S.phase==='over')play(!e&&!me?'draw':!e?'win':'lose',a.length||m.length?2.8:1.6);
+    say(t);draw()},650)}
+build($('own'),tapOwn);build($('foe'),tapFoe);
+$('rot').onclick=()=>{if(S.phase==='setup')place(S.sel,S.me[S.sel].cells[0],S.me[S.sel].cells[1]-S.me[S.sel].cells[0]===8?0:1)};
+$('rand').onclick=()=>{S.me=randomFleet();draw()};
+$('mFire').onclick=()=>{S.mode='fire';draw()};$('mMark').onclick=()=>{S.mode='mark';draw()};
+$('go').onclick=()=>{if(S.phase==='over')return reset();if(S.phase==='setup'){S.phase='play';S.foe=randomFleet();say('Chọn 3 ô trên vùng biển địch rồi bấm Bắn.');return draw()}fire()};
+$('auto').onclick=()=>{autoX=!autoX;$('auto').textContent='Tự gạch ô trượt: '+(autoX?'bật':'tắt');$('auto').setAttribute('aria-pressed',autoX);draw()};
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent='Âm thanh: '+(sound?'bật':'tắt');$('snd').setAttribute('aria-pressed',sound);if(AC)sound?AC.resume():AC.suspend();else if(sound)audio()};
+document.addEventListener('visibilitychange',()=>{if(AC)document.hidden||!sound?AC.suspend():AC.resume()});
+reset();
+</script>
+
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body></html>
